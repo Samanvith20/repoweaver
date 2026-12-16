@@ -1,0 +1,45 @@
+app:
+  name: "RepoWeaver"
+  environment: "development"
+
+llm:
+  provider: "openai"
+  model: "gpt-4o"
+  temperature: 0.1
+
+embeddings:
+  provider: "openai"
+  model: "text-embedding-3-small"
+  batch_size: 64
+
+vector_store:
+  provider: "chromadb"
+
+  chromadb:
+    persist_directory: ".chromadb"
+    collection_name: "repoweaver_codebase"
+
+  qdrant:
+    url: "http://localhost:6333"
+    collection_name: "repoweaver_codebase"
+    api_key_env: "QDRANT_API_KEY"
+
+indexing:
+  chunk_size: 50
+  chunk_overlap: 10
+  max_file_size_mb: 5
+
+  skip_dirs:
+    - ".git"
+    - ".venv"
+    - "venv"
+    - "node_modules"
+    - "__pycache__"
+    - ".pytest_cache"
+    - ".mypy_cache"
+    - ".next"
+    - "dist"
+    - "build"
+
+logging:
+  level: "INFO"

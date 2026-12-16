@@ -1,0 +1,15 @@
+# Local credentials
+.env
+**/.env
+
+# Local vector database
+.chromadb/
+**/.chromadb/
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+
+# Virtual environments
+.venv/
+venv/
