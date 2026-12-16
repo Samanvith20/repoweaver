@@ -18,6 +18,9 @@ def retrieve(query: str, k: int = 5) -> list[dict]:
     )
 
     logger.info(f"Retrieving top {k} chunks for query: {query}")
+    if collection.count() == 0:
+        logger.info("Chroma collection is empty; nothing to retrieve")
+        return []
 
     embedder = get_embedder()
     if embedder is None:

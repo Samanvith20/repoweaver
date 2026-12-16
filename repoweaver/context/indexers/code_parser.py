@@ -5,6 +5,7 @@ from pathlib import Path
 
 from tree_sitter_languages import get_parser
 
+from ...config.config import config
 from repoweaver.observability.logger import get_logger
 
 logger = get_logger(__name__)
@@ -39,8 +40,23 @@ TEXT_EXTENSIONS = {
 
 ALL_EXTENSIONS = set(EXTENSION_TO_LANGUAGE) | TEXT_EXTENSIONS
 
-CHUNK_SIZE = 50
-CHUNK_OVERLAP = 10
+INDEXING_CONFIG = config.get("indexing", {})
+CHUNK_SIZE = int(INDEXING_CONFIG.get("chunk_size", 50))
+CHUNK_OVERLAP = int(INDEXING_CONFIG.get("chunk_overlap", 10))
+MAX_FILE_SIZE_MB = INDEXING_CONFIG.get("max_file_size_mb", 5)
+DEFAULT_SKIP_DIRS = {
+    ".venv",
+    "venv",
+    "__pycache__",
+    ".git",
+    "node_modules",
+    "dist",
+    "build",
+    ".next",
+    ".pytest_cache",
+    ".mypy_cache",
+}
+SKIP_DIRS = set(INDEXING_CONFIG.get("skip_dirs", DEFAULT_SKIP_DIRS))
 
 
 # ---------------------------------------------------------
@@ -370,6 +386,12 @@ def _sliding_window(lines, filepath):
     if not lines:
         return []
 
+    if CHUNK_SIZE <= 0 or CHUNK_OVERLAP < 0 or CHUNK_OVERLAP >= CHUNK_SIZE:
+        raise ValueError(
+            "indexing.chunk_size must be positive and chunk_overlap must be "
+            "between zero and chunk_size - 1"
+        )
+
     chunks = []
     step = CHUNK_SIZE - CHUNK_OVERLAP
 
@@ -419,6 +441,19 @@ def parse_file(filepath: str):
     path = Path(filepath)
     ext = path.suffix.lower()
 
+    if ext not in ALL_EXTENSIONS:
+        raise ValueError(f"Unsupported file type: {ext}")
+
+    if MAX_FILE_SIZE_MB is not None:
+        max_size_bytes = int(float(MAX_FILE_SIZE_MB) * 1024 * 1024)
+        if max_size_bytes <= 0:
+            raise ValueError("indexing.max_file_size_mb must be positive or null")
+        if path.stat().st_size > max_size_bytes:
+            raise ValueError(
+                f"File exceeds the configured {MAX_FILE_SIZE_MB} MB limit: "
+                f"{filepath}"
+            )
+
     if ext in TEXT_EXTENSIONS:
 
         lines = path.read_text(
@@ -428,12 +463,7 @@ def parse_file(filepath: str):
 
         return _sliding_window(lines, filepath), []
 
-    language_name = EXTENSION_TO_LANGUAGE.get(ext)
-
-    if not language_name:
-        raise ValueError(
-            f"Unsupported file type: {ext}"
-        )
+    language_name = EXTENSION_TO_LANGUAGE[ext]
 
     source_bytes = path.read_bytes()
 
@@ -457,18 +487,7 @@ def get_source_files(
     build directories and virtual environments.
     """
 
-    skip = set(skip_dirs or [
-        ".venv",
-        "venv",
-        "__pycache__",
-        ".git",
-        "node_modules",
-        "dist",
-        "build",
-        ".next",
-        ".pytest_cache",
-        ".mypy_cache",
-    ])
+    skip = SKIP_DIRS if skip_dirs is None else set(skip_dirs)
 
     root = Path(repo_path)
 

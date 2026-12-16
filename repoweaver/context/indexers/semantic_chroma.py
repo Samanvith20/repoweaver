@@ -1,4 +1,5 @@
 import chromadb
+from rich.console import Console
 
 from ...config.config import config
 from ...llm.factory import get_embedder
@@ -15,6 +16,9 @@ def index_codebase(repo_path: str) -> chromadb.Collection:
     Returns the collection used for retrieval.
     """
     embedder = get_embedder()
+    if embedder is None:
+        raise RuntimeError("Embeddings are unavailable; configure the embedding provider")
+
     chroma_config = config["vector_store"]["chromadb"]
     chroma_client = chromadb.PersistentClient(
         path=chroma_config["persist_directory"]
@@ -65,3 +69,30 @@ def index_codebase(repo_path: str) -> chromadb.Collection:
         f"Semantic indexing complete. Total chunks: {collection.count()}"
     )
     return collection
+
+
+def show_index(collection: chromadb.Collection) -> None:
+    """Display indexed documents and their source metadata."""
+    console = Console()
+    results = collection.get(include=["documents", "metadatas"])
+    console.print(
+        f"\n[bold]Semantic Index — {collection.count()} chunks[/bold]\n"
+    )
+
+    for index, (document, metadata) in enumerate(zip(
+        results["documents"] or [],
+        results["metadatas"] or [],
+    )):
+        console.print(
+            f"[bold cyan]── Chunk {index + 1} ──────────────────────────[/bold cyan]"
+        )
+        console.print(f" File: {metadata.get('source', 'unknown')}")
+        console.print(
+            f" Name: {metadata.get('name', 'unnamed')} "
+            f"({metadata.get('type', 'block')})"
+        )
+        console.print(
+            f" Lines: {metadata.get('start_line', '?')} - "
+            f"{metadata.get('end_line', '?')}"
+        )
+        console.print(f" Code:\n[dim]{(document or '')[:300]}[/dim]\n")

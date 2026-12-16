@@ -13,7 +13,7 @@ embeddings:
   batch_size: 64
 
 vector_store:
-  provider: "chromadb"
+  provider: "qdrant"
 
   chromadb:
     persist_directory: ".chromadb"

@@ -1,6 +1,6 @@
 from langchain.tools import tool
 
-from ..context.retrievers.semantic_chroma import retrieve
+from ..context.retrievers.factory import get_retriever
 from ..observability.logger import get_logger
 
 logger = get_logger(__name__)
@@ -11,7 +11,7 @@ def search_codebase(query: str) -> str:
     """Search the codebase for relevant classes, functions, or logic."""
     logger.info(f"Tool called: search_codebase with query: {query}")
 
-    chunks = retrieve(query, k=5)
+    chunks = get_retriever()(query, k=5)
     if not chunks:
         return "No relevant code found."
 
