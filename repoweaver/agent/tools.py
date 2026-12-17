@@ -17,10 +17,13 @@ def search_codebase(query: str) -> str:
 
     results = []
     for chunk in chunks:
+        parent = chunk.get("parent_name")
+        parent_line = f"Parent: {parent}\n" if parent else ""
         results.append(
             f"File: {chunk['source']} "
             f"(lines {chunk['start_line']}-{chunk['end_line']})\n"
             f"Type: {chunk['type']} - {chunk['name']}\n"
+            f"{parent_line}"
             f"Distance: {chunk['distance']:.4f}\n"
             f"Code:\n{chunk['content']}\n"
         )
