@@ -6,6 +6,10 @@
 .chromadb/
 **/.chromadb/
 
+# Local conversation checkpoints
+.memory/
+**/.memory/
+
 # Python artifacts
 __pycache__/
 *.py[cod]
