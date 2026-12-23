@@ -9,6 +9,10 @@ memory:
   summarize_at_tokens: 4000
   keep_last_messages: 20
 
+mcp:
+  enabled: true
+  config_file: "repoweaver_mcp_servers.json"
+
 rag:
   mode: "hybrid" # semantic or hybrid
 llm:

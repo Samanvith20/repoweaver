@@ -1,29 +1,15 @@
-from ..config.config import config
-from ..memory.session import get_current_session
-from ..memory.short_term import get_checkpointer
 from ..observability.logger import get_logger
-from .factory import build_agent
 
 logger = get_logger(__name__)
 
 
-def handle_query(question: str) -> str:
-    """Run one query, resuming the configured short-term conversation."""
+async def handle_query(agent, question: str, session_id: str) -> str:
+    """Run a question through the prepared agent in the selected session."""
     logger.info(f"Handling query: {question}")
-
-    if config.get("memory", {}).get("enabled", True):
-        session_id = get_current_session()
-        with get_checkpointer() as checkpointer:
-            agent = build_agent(checkpointer=checkpointer)
-            response = agent.invoke(
-                {"messages": [{"role": "user", "content": question}]},
-                config={"configurable": {"thread_id": session_id}},
-            )
-    else:
-        agent = build_agent()
-        response = agent.invoke(
-            {"messages": [{"role": "user", "content": question}]}
-        )
+    response = await agent.ainvoke(
+        {"messages": [{"role": "user", "content": question}]},
+        config={"configurable": {"thread_id": session_id}},
+    )
 
     messages = response.get("messages", [])
     if messages:
