@@ -5,13 +5,17 @@ app:
 
 memory:
   enabled: true
-  db_path: ".memory/checkpoints.sqlite"
+  db_path: ".repoweaver/memory/checkpoints.sqlite"
   summarize_at_tokens: 4000
   keep_last_messages: 20
 
 mcp:
   enabled: true
   config_file: "repoweaver_mcp_servers.json"
+
+skills:
+  enabled: true
+  skills_dir: ".repoweaver/skills"
 
 rag:
   mode: "hybrid" # semantic or hybrid
@@ -30,7 +34,7 @@ vector_store:
   retrieval_mode: "hybrid" # dense, sparse, or hybrid
 
   chromadb:
-    persist_directory: ".chromadb"
+    persist_directory: ".repoweaver/chromadb"
     collection_name: "repoweaver_codebase"
 
   qdrant:
