@@ -5,6 +5,7 @@ from dotenv import load_dotenv
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from rich.console import Console
 from rich.prompt import Prompt
+from rich.table import Table
 
 from .agent.factory import build_agent
 from .agent.orchestrator import handle_query
@@ -13,11 +14,36 @@ from .context.indexers.factory import get_index_inspector, get_indexer
 from .llm.factory import get_embedder, get_llm
 from .memory.session import get_current_session, new_session, switch_session
 from .observability.logger import get_logger
+from .planner.orchestrator import handle_plan_command
+from .planner.status import show_task_status
 
 load_dotenv(dotenv_path=Path(__file__).with_name(".env"), override=False)
 
 console = Console()
 logger = get_logger(__name__)
+
+COMMANDS = [
+    ("/ask <question>", "Ask about code, debug, or make quick single-step edits"),
+    ("/plan <goal>", "Break a larger feature into tasks, approve, and execute step-by-step"),
+    ("/task_status", "Show progress, retries, and errors for the current /plan project"),
+    ("/show_index", "Inspect indexed code chunks stored in the vector database"),
+    ("/new_session", "Start a fresh conversation memory thread"),
+    ("/switch <id>", "Resume an earlier conversation thread by session ID"),
+    ("/session", "Display the current active session ID"),
+    ("/help", "Show this command reference"),
+    ("/exit, /quit", "Exit RepoWeaver"),
+]
+
+
+def print_commands_help() -> None:
+    """Display available REPL commands and when to use each one."""
+    table = Table(show_header=True, header_style="bold cyan")
+    table.add_column("Command", style="bold", width=18)
+    table.add_column("When to use")
+    for cmd, desc in COMMANDS:
+        table.add_row(cmd, desc)
+    console.print(table)
+    console.print()
 
 
 def get_or_create_index():
@@ -60,7 +86,7 @@ async def _run_async():
     async with AsyncSqliteSaver.from_conn_string(str(db_path)) as checkpointer:
         await checkpointer.setup()
         _, _, index, agent, session_id = await initialize(checkpointer)
-        console.print("Type [bold]/exit[/bold] or [bold]/quit[/bold] to stop\n")
+        print_commands_help()
 
         while True:
             user_input = Prompt.ask("[bold green]>[/bold green]").strip()
@@ -83,7 +109,7 @@ async def _run_async():
                 try:
                     response = await handle_query(agent, question, session_id)
                     console.print(response)
-                except (RuntimeError, ValueError) as error:
+                except Exception as error:
                     logger.exception("Question handling failed")
                     console.print(f"[red]{error}[/red]")
                 continue
@@ -106,14 +132,34 @@ async def _run_async():
                 console.print(f"[dim]Current session: {session_id}[/dim]")
                 continue
 
+            if user_input.startswith("/plan"):
+                goal = user_input.removeprefix("/plan").strip()
+                if not goal:
+                    console.print("[yellow]Usage: /plan <goal>[/yellow]")
+                    continue
+
+                logger.info(f"Plan command received: {goal}")
+                try:
+                    await handle_plan_command(goal)
+                except Exception as error:
+                    logger.exception("Plan execution failed")
+                    console.print(f"[red]{error}[/red]")
+                continue
+
+            if user_input == "/task_status":
+                show_task_status()
+                continue
+
             if user_input == "/show_index":
                 get_index_inspector()(index)
                 continue
 
-            console.print(
-                "[yellow]Commands: /ask <question>, /show_index, /new_session, "
-                "/switch <session_id>, /session, /exit[/yellow]"
-            )
+            if user_input == "/help":
+                print_commands_help()
+                continue
+
+            console.print("[yellow]Unknown command. Available commands:[/yellow]")
+            print_commands_help()
 
 
 def run():
